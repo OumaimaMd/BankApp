@@ -147,20 +147,29 @@ const service = {
     try {
       const { fromAccountId, toAccountId, amount } = call.request;
       if (!isValidAmount(amount)) return callback(INVALID_AMOUNT);
-      // Vérifier le compte source
-      const fromRes = await grpcCall(accountClient, 'GetAccount', { id: fromAccountId });
-      const fromAccount = fromRes.account;
+      
+            if (fromAccountId === toAccountId) {
+        return callback({ code: grpc.status.INVALID_ARGUMENT, message: 'Les deux comptes doivent être différents' });
+      }
 
+      // 1. Lire les deux comptes : si l'un n'existe pas, on s'arrête ici
+      const fromRes = await grpcCall(accountClient, 'GetAccount', { id: fromAccountId });
+      const toRes = await grpcCall(accountClient, 'GetAccount', { id: toAccountId });
+      const fromAccount = fromRes.account;
+      const toAccount = toRes.account;
+
+      // 2. Vérifier la devise et le solde
+      if (fromAccount.currency !== toAccount.currency) {
+        return callback({ code: grpc.status.FAILED_PRECONDITION, message: 'Les deux comptes doivent avoir la même devise' });
+      }
       if (fromAccount.balance < amount) {
         return callback({ code: grpc.status.FAILED_PRECONDITION, message: 'Solde insuffisant' });
       }
 
-      // Mettre à jour les deux comptes
+      // 3. Tout est valide : modifier les deux soldes
       const newFromBalance = fromAccount.balance - amount;
+      const newToBalance = toAccount.balance + amount;
       await grpcCall(accountClient, 'UpdateBalance', { id: fromAccountId, balance: newFromBalance });
-
-      const toRes = await grpcCall(accountClient, 'GetAccount', { id: toAccountId });
-      const newToBalance = toRes.account.balance + amount;
       await grpcCall(accountClient, 'UpdateBalance', { id: toAccountId, balance: newToBalance });
 
       const id = generateId();
