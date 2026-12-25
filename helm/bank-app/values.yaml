@@ -1,0 +1,40 @@
+# Images construites par Jenkins : <registry>/<nom du service>:<tag>
+image:
+  registry: bank-app
+  tag: "1"            # numéro du build Jenkins
+  pullPolicy: IfNotPresent
+
+# Un Deployment et un Service sont créés pour chaque entrée
+services:
+  ms1-comptes:
+    port: 50051
+    storage: 1Gi      # base SQLite : volume persistant et une seule instance
+    env: {}
+  ms2-transactions:
+    port: 50052
+    storage: 1Gi
+    env:
+      KAFKA_BROKER: kafka:9092
+      MS1_HOST: ms1-comptes
+  ms3-historique:
+    port: 50053
+    env:
+      KAFKA_BROKER: kafka:9092
+  api-gateway:
+    port: 3000
+    serviceType: ClusterIP   # LoadBalancer sur EKS
+    env:
+      MS1_HOST: ms1-comptes
+      MS2_HOST: ms2-transactions
+      MS3_HOST: ms3-historique
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
+
+kafka:
+  image: apache/kafka:3.7.0
+  storage: 2Gi

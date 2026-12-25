@@ -1,0 +1,6 @@
+apiVersion: v2
+name: bank-app
+description: Application bancaire en microservices (gRPC, Kafka, SQLite)
+type: application
+version: 0.1.0
+appVersion: "1"
