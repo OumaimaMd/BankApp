@@ -45,8 +45,22 @@ async function initDB() {
 //  Kafka Consumer 
 const kafka = new Kafka({ brokers: [process.env.KAFKA_BROKER || 'localhost:9092'] });
 const consumer = kafka.consumer({ groupId: 'history-group' });
+//  Créer le topic s'il n'existe pas encore
+async function ensureTopic() {
+  const admin = kafka.admin();
+  await admin.connect();
+  const topics = await admin.listTopics();
+  if (!topics.includes('transaction.done')) {
+    await admin.createTopics({
+      topics: [{ topic: 'transaction.done', numPartitions: 1, replicationFactor: 1 }],
+    });
+    console.log('Topic transaction.done créé');
+  }
+  await admin.disconnect();
+}
 
 async function startKafkaConsumer() {
+  await ensureTopic();
   await consumer.connect();
   await consumer.subscribe({ topic: 'transaction.done', fromBeginning: true });
 
@@ -81,6 +95,7 @@ const service = {
         selector: { accountId }
       }).exec();
       const entries = docs.map(d => d.toJSON());
+      entries.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
       callback(null, { entries });
     } catch (err) {
       callback(err);
@@ -102,4 +117,7 @@ async function main() {
   });
 }
 
-main().catch(console.error);
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

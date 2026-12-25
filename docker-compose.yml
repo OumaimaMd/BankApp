@@ -64,6 +64,7 @@ services:
   ms3-historique:
     build: ./ms3-historique
     container_name: ms3-historique
+    restart: on-failure
     ports:
       - "50053:50053"
     environment:
