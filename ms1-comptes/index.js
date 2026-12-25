@@ -3,6 +3,7 @@ const protoLoader = require('@grpc/proto-loader');
 const path = require('path');
 const sqlite3 = require('sqlite3').verbose();
 const { randomUUID } = require('crypto');
+const { countCalls, setReady } = require('./monitoring');
 const PROTO_PATH = process.env.PROTO_PATH || path.join(__dirname, '../proto');
 
 
@@ -85,8 +86,9 @@ const service = {
 
 //Démarrer le serveur gRPC
 const server = new grpc.Server();
-server.addService(accountProto.AccountService.service, service);
+server.addService(accountProto.AccountService.service, countCalls(service));
 server.bindAsync('0.0.0.0:50051', grpc.ServerCredentials.createInsecure(), (err, port) => {
   if (err) { console.error(err); return; }
   console.log(`MS1 Comptes démarré sur le port ${port}`);
+  setReady();
 });

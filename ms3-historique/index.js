@@ -4,7 +4,7 @@ const path = require('path');
 const { Kafka } = require('kafkajs');
 const { createRxDatabase } = require('rxdb');
 const { getRxStorageMemory } = require('rxdb/plugins/storage-memory');
-
+const { countCalls, setReady } = require('./monitoring');
 const PROTO_PATH = process.env.PROTO_PATH || path.join(__dirname, '../proto');
 //  Charger le proto 
 const packageDef = protoLoader.loadSync(
@@ -110,10 +110,11 @@ async function main() {
   await startKafkaConsumer();
 
   const server = new grpc.Server();
-  server.addService(historyProto.HistoryService.service, service);
+  server.addService(historyProto.HistoryService.service, countCalls(service));
   server.bindAsync('0.0.0.0:50053', grpc.ServerCredentials.createInsecure(), (err, port) => {
     if (err) { console.error(err); return; }
     console.log(`MS3 Historique démarré sur le port ${port}`);
+    setReady();
   });
 }
 

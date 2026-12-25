@@ -30,6 +30,7 @@ services:
     container_name: ms1-comptes
     ports:
       - "50051:50051"
+      - "9101:9100"
     environment:
       - PROTO_PATH=/proto
     volumes:
@@ -46,6 +47,7 @@ services:
     container_name: ms2-transactions
     ports:
       - "50052:50052"
+      - "9102:9100"
     environment:
       - KAFKA_BROKER=kafka:9092
       - MS1_HOST=ms1-comptes
@@ -67,6 +69,7 @@ services:
     restart: on-failure
     ports:
       - "50053:50053"
+      - "9103:9100"
     environment:
       - KAFKA_BROKER=kafka:9092
       - PROTO_PATH=/proto

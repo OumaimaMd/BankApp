@@ -4,6 +4,7 @@ const path = require('path');
 const sqlite3 = require('sqlite3').verbose();
 const { randomUUID } = require('crypto');
 const { Kafka } = require('kafkajs');
+const { countCalls, setReady } = require('./monitoring');
 
 const PROTO_PATH = process.env.PROTO_PATH || path.join(__dirname, '../proto');
 //Charger les protos 
@@ -196,8 +197,9 @@ const service = {
 
 //  Démarrer le serveur gRPC 
 const server = new grpc.Server();
-server.addService(transactionProto.TransactionService.service, service);
+server.addService(transactionProto.TransactionService.service, countCalls(service));
 server.bindAsync('0.0.0.0:50052', grpc.ServerCredentials.createInsecure(), (err, port) => {
   if (err) { console.error(err); return; }
   console.log(`MS2 Transactions démarré sur le port ${port}`);
+  setReady();
 });
