@@ -26,15 +26,14 @@ services:
       - bank-network
 
   ms1-comptes:
-    build: ./ms1-comptes
+    build:
+      context: .
+      dockerfile: ms1-comptes/Dockerfile
     container_name: ms1-comptes
     ports:
       - "50051:50051"
       - "9101:9100"
-    environment:
-      - PROTO_PATH=/proto
     volumes:
-      - ./proto:/proto
       - ms1-data:/app/data
     depends_on:
       kafka:
@@ -43,7 +42,9 @@ services:
       - bank-network
 
   ms2-transactions:
-    build: ./ms2-transactions
+    build:
+      context: .
+      dockerfile: ms2-transactions/Dockerfile
     container_name: ms2-transactions
     ports:
       - "50052:50052"
@@ -51,9 +52,7 @@ services:
     environment:
       - KAFKA_BROKER=kafka:9092
       - MS1_HOST=ms1-comptes
-      - PROTO_PATH=/proto
     volumes:
-      - ./proto:/proto
       - ms2-data:/app/data
     depends_on:
       kafka:
@@ -64,7 +63,9 @@ services:
       - bank-network
 
   ms3-historique:
-    build: ./ms3-historique
+    build:
+      context: .
+      dockerfile: ms3-historique/Dockerfile
     container_name: ms3-historique
     restart: on-failure
     ports:
@@ -72,9 +73,6 @@ services:
       - "9103:9100"
     environment:
       - KAFKA_BROKER=kafka:9092
-      - PROTO_PATH=/proto
-    volumes:
-      - ./proto:/proto
     depends_on:
       kafka:
         condition: service_healthy
@@ -82,18 +80,17 @@ services:
       - bank-network
 
   api-gateway:
-    build: ./api-gateway
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
     container_name: api-gateway
     ports:
       - "3001:3000"
       - "9104:9100"
     environment:
-      - PROTO_PATH=/proto
       - MS1_HOST=ms1-comptes
       - MS2_HOST=ms2-transactions
       - MS3_HOST=ms3-historique
-    volumes:
-      - ./proto:/proto
     depends_on:
       - ms1-comptes
       - ms2-transactions
