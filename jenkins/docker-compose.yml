@@ -3,9 +3,9 @@ name: jenkins
 services:
   jenkins:
     build: .
-    container_name: jenkins
+    container_name: jenkins-bank
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8080"
     volumes:
       - jenkins-data:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
