@@ -14,7 +14,8 @@ const packageDef = protoLoader.loadSync(
 const accountProto = grpc.loadPackageDefinition(packageDef).account;
 
 //Base de données SQLite3
-const db = new sqlite3.Database('/app/data/accounts.db', (err) => {
+const DB_PATH = process.env.DB_PATH || '/app/data/accounts.db';
+const db = new sqlite3.Database(DB_PATH, (err) => {
   if (err) console.error(err);
   else console.log('SQLite3 connecté');
 });
