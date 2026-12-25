@@ -26,7 +26,7 @@ db.run(`CREATE TABLE IF NOT EXISTS accounts (
   currency TEXT NOT NULL
 )`);
 
-//Fonctions utilitaires
+
 function generateId() {
   return 'acc-' + Date.now();
 }

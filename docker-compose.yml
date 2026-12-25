@@ -1,7 +1,5 @@
-version: '3.8'
 
 services:
-
 
   kafka:
     image: apache/kafka:3.7.0
@@ -24,6 +22,8 @@ services:
       timeout: 10s
       retries: 10
       start_period: 30s
+    networks:
+      - bank-network
 
   ms1-comptes:
     build: ./ms1-comptes
@@ -38,6 +38,8 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+    networks:
+      - bank-network
 
   ms2-transactions:
     build: ./ms2-transactions
@@ -56,6 +58,8 @@ services:
         condition: service_healthy
       ms1-comptes:
         condition: service_started
+    networks:
+      - bank-network
 
   ms3-historique:
     build: ./ms3-historique
@@ -70,12 +74,14 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+    networks:
+      - bank-network
 
   api-gateway:
     build: ./api-gateway
     container_name: api-gateway
     ports:
-      - "3000:3000"
+      - "3001:3000"
     environment:
       - PROTO_PATH=/proto
       - MS1_HOST=ms1-comptes
@@ -87,6 +93,13 @@ services:
       - ms1-comptes
       - ms2-transactions
       - ms3-historique
+    networks:
+      - bank-network
+
 volumes:
   ms1-data:
   ms2-data:
+
+networks:
+  bank-network:
+    driver: bridge
