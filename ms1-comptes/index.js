@@ -36,6 +36,9 @@ const service = {
 
   CreateAccount: (call, callback) => {
     const { owner, balance, currency } = call.request;
+    if (!Number.isFinite(balance) || balance < 0) {
+  return callback({ code: grpc.status.INVALID_ARGUMENT, message: 'Le solde initial ne peut pas être négatif' });
+}
     const id = generateId();
     db.run(
       `INSERT INTO accounts VALUES (?, ?, ?, ?)`,

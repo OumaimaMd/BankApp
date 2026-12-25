@@ -63,6 +63,14 @@ startKafka();
 function generateId() {
   return 'txn-' + randomUUID();
 }
+function isValidAmount(amount) {
+  return Number.isFinite(amount) && amount > 0;
+}
+
+const INVALID_AMOUNT = {
+  code: grpc.status.INVALID_ARGUMENT,
+  message: 'Le montant doit être supérieur à 0',
+};
 
 async function publishTransaction(data) {
   await producer.send({
@@ -78,7 +86,7 @@ const service = {
   Deposit: async (call, callback) => {
     try {
       const { accountId, amount } = call.request;
-
+      if (!isValidAmount(amount)) return callback(INVALID_AMOUNT);
       // 1. Récupérer le compte depuis MS1
       const accountRes = await grpcCall(accountClient, 'GetAccount', { id: accountId });
       const account = accountRes.account;
@@ -107,6 +115,7 @@ const service = {
   Withdraw: async (call, callback) => {
     try {
       const { accountId, amount } = call.request;
+      if (!isValidAmount(amount)) return callback(INVALID_AMOUNT);
 
       const accountRes = await grpcCall(accountClient, 'GetAccount', { id: accountId });
       const account = accountRes.account;
@@ -136,7 +145,7 @@ const service = {
   Transfer: async (call, callback) => {
     try {
       const { fromAccountId, toAccountId, amount } = call.request;
-
+      if (!isValidAmount(amount)) return callback(INVALID_AMOUNT);
       // Vérifier le compte source
       const fromRes = await grpcCall(accountClient, 'GetAccount', { id: fromAccountId });
       const fromAccount = fromRes.account;
