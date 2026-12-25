@@ -2,6 +2,7 @@ const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 const path = require('path');
 const sqlite3 = require('sqlite3').verbose();
+const { randomUUID } = require('crypto');
 const { Kafka } = require('kafkajs');
 
 const PROTO_PATH = process.env.PROTO_PATH || path.join(__dirname, '../proto');
@@ -60,7 +61,7 @@ async function startKafka() {
 startKafka();
 
 function generateId() {
-  return 'txn-' + Date.now();
+  return 'txn-' + randomUUID();
 }
 
 async function publishTransaction(data) {
