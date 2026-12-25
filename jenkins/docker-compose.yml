@@ -1,0 +1,15 @@
+name: jenkins
+
+services:
+  jenkins:
+    build: .
+    container_name: jenkins
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  jenkins-data:
