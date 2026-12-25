@@ -110,7 +110,7 @@ const service = {
 
       callback(null, { newBalance, transactionId: id });
     } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: err.message });
+      callback({ code: err.details ? err.code : grpc.status.INTERNAL, message: err.details || err.message });
     }
   },
 
@@ -140,7 +140,7 @@ const service = {
 
       callback(null, { newBalance, transactionId: id });
     } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: err.message });
+      callback({ code: err.details ? err.code : grpc.status.INTERNAL, message: err.details || err.message });
     }
   },
 
@@ -190,7 +190,7 @@ const service = {
 
       callback(null, { newBalance: newFromBalance, transactionId: id });
     } catch (err) {
-      callback({ code: grpc.status.INTERNAL, message: err.message });
+      callback({ code: err.details ? err.code : grpc.status.INTERNAL, message: err.details || err.message });
     }
   },
 };

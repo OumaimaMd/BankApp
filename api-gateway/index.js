@@ -6,11 +6,28 @@ const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 const path = require('path');
 const fs = require('fs');
+const client = require('@prometheus-io/client');
+const { setReady } = require('./monitoring');
 
 const PROTO_PATH = process.env.PROTO_PATH || path.join(__dirname, '../proto');
 const app = express();
 
 //  Middlewares GLOBAUX en tout premier 
+//  Compter les requêtes HTTP pour Prometheus
+const httpRequests = new client.Counter({
+  name: 'http_requests_total',
+  help: 'Nombre de requêtes HTTP reçues',
+  labelNames: ['method', 'route', 'status'],
+});
+
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    const route = req.route ? req.route.path : req.baseUrl || 'inconnue';
+    httpRequests.inc({ method: req.method, route, status: res.statusCode });
+  });
+  next();
+});
+
 app.use(cors());
 app.use(express.json());
 
@@ -54,6 +71,18 @@ function grpcCall(client, method, request) {
   });
 }
 
+//  Traduire une erreur gRPC en code HTTP
+const HTTP_STATUS = {
+  [grpc.status.INVALID_ARGUMENT]: 400,
+  [grpc.status.NOT_FOUND]: 404,
+  [grpc.status.FAILED_PRECONDITION]: 409,
+  [grpc.status.UNAVAILABLE]: 503,
+};
+
+function sendError(res, err) {
+  res.status(HTTP_STATUS[err.code] || 500).json({ error: err.details || err.message });
+}
+
 //  Route accueil 
 app.get('/', (req, res) => {
   res.json({
@@ -76,21 +105,21 @@ app.get('/accounts', async (req, res) => {
   try {
     const result = await grpcCall(accountClient, 'GetAllAccounts', {});
     res.json(result.accounts);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendError(res, err); }
 });
 
 app.get('/accounts/:id', async (req, res) => {
   try {
     const result = await grpcCall(accountClient, 'GetAccount', { id: req.params.id });
     res.json(result.account);
-  } catch (err) { res.status(404).json({ error: 'Compte introuvable' }); }
+  } catch (err) { sendError(res, err); }
 });
 
 app.post('/accounts', async (req, res) => {
   try {
     const result = await grpcCall(accountClient, 'CreateAccount', req.body);
     res.status(201).json(result.account);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendError(res, err); }
 });
 
 //  Routes REST Transactions 
@@ -98,21 +127,21 @@ app.post('/transactions/deposit', async (req, res) => {
   try {
     const result = await grpcCall(transactionClient, 'Deposit', req.body);
     res.json(result);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendError(res, err); }
 });
 
 app.post('/transactions/withdraw', async (req, res) => {
   try {
     const result = await grpcCall(transactionClient, 'Withdraw', req.body);
     res.json(result);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendError(res, err); }
 });
 
 app.post('/transactions/transfer', async (req, res) => {
   try {
     const result = await grpcCall(transactionClient, 'Transfer', req.body);
     res.json(result);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendError(res, err); }
 });
 
 //  Route REST Historique 
@@ -120,7 +149,7 @@ app.get('/history/:accountId', async (req, res) => {
   try {
     const result = await grpcCall(historyClient, 'GetHistory', { accountId: req.params.accountId });
     res.json(result.entries);
-  } catch (err) { res.status(500).json({ error: err.message }); }
+  } catch (err) { sendError(res, err); }
 });
 
 //  GraphQL avec Apollo 
@@ -169,6 +198,7 @@ async function main() {
     console.log('API Gateway sur http://localhost:3000');
     console.log('REST    : http://localhost:3000/accounts');
     console.log('GraphQL : http://localhost:3000/graphql');
+    setReady();
   });
 }
 
