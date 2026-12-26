@@ -1,6 +1,7 @@
 const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 const path = require('path');
+const { randomUUID } = require('crypto');
 const { Kafka } = require('kafkajs');
 const { createRxDatabase } = require('rxdb');
 const { getRxStorageMemory } = require('rxdb/plugins/storage-memory');
@@ -41,10 +42,9 @@ async function initDB() {
   historyCollection = db.history;
   console.log('RxDB connecté');
 }
-
 //  Kafka Consumer 
 const kafka = new Kafka({ brokers: [process.env.KAFKA_BROKER || 'localhost:9092'] });
-const consumer = kafka.consumer({ groupId: 'history-group' });
+const consumer = kafka.consumer({ groupId: 'history-' + randomUUID() });
 //  Créer le topic s'il n'existe pas encore
 async function ensureTopic() {
   const admin = kafka.admin();
@@ -69,7 +69,7 @@ async function startKafkaConsumer() {
       const data = JSON.parse(message.value.toString());
       console.log('Kafka reçu:', data);
 
-      await historyCollection.insert({
+      await historyCollection.upsert({
         id:         data.id,
         accountId:  data.accountId,
         type:       data.type,
