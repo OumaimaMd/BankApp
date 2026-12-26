@@ -1,7 +1,7 @@
 # Images construites par Jenkins : <registry>/<nom du service>:<tag>
 image:
   registry: bank-app
-  tag: "1"            # numéro du build Jenkins
+  tag: "2"            # numéro du build Jenkins
   pullPolicy: IfNotPresent
 
 # Un Deployment et un Service sont créés pour chaque entrée
