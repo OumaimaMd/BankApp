@@ -34,6 +34,10 @@ spec:
       annotations:
         # redémarre le pod quand sa configuration change
         checksum/config: {{ toYaml $svc.env | sha256sum }}
+        # Prometheus lit les métriques de chaque pod
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9100"
+        prometheus.io/path: /metrics
     spec:
       enableServiceLinks: false
       terminationGracePeriodSeconds: 10

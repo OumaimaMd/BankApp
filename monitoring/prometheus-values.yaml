@@ -1,0 +1,21 @@
+# Chart prometheus-community/prometheus, version 31.0.2 (TP6)
+server:
+  retention: 7d
+  persistentVolume:
+    size: 2Gi
+  global:
+    scrape_interval: 15s
+
+# Métriques du cluster
+kube-state-metrics:
+  enabled: true
+prometheus-node-exporter:
+  enabled: true
+  hostRootFsMount:
+    enabled: false     # nécessaire sur Docker Desktop
+
+# Pas utilisés dans ce projet
+alertmanager:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false

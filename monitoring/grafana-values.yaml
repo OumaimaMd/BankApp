@@ -1,0 +1,30 @@
+# Chart grafana-community/grafana, version 14.8.0 (TP6)
+# Le mot de passe est dans le secret grafana-auth, jamais dans Git
+admin:
+  existingSecret: grafana-auth
+  userKey: admin-user
+  passwordKey: admin-password
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-server
+        isDefault: true
+
+# Le contenu du tableau de bord vient de bank-app-dashboard.json (--set-file)
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        type: file
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+# Pas de pod de test
+testFramework:
+  enabled: false
