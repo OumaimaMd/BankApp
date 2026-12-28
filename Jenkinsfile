@@ -2,9 +2,14 @@ pipeline {
   agent any
 
   environment {
-    SERVICES = 'ms1-comptes ms2-transactions ms3-historique api-gateway'
-    TAG      = "${BUILD_NUMBER}"
-    TRIVY    = 'aquasec/trivy:0.77.0'
+    SERVICES   = 'ms1-comptes ms2-transactions ms3-historique api-gateway'
+    TAG        = "${BUILD_NUMBER}"
+    TRIVY      = 'aquasec/trivy:0.77.0'
+    AWS_REGION = 'us-east-1'
+  }
+
+  parameters {
+    booleanParam(name: 'PUSH_ECR', defaultValue: false, description: 'Publier les images sur Amazon ECR')
   }
 
   options {
@@ -39,6 +44,31 @@ pipeline {
               bank-app/$s:$TAG
           done
         '''
+      }
+    }
+
+    // Publier les images, seulement si le build et le scan ont réussi
+    stage('Push ECR') {
+      when { expression { params.PUSH_ECR } }
+      steps {
+        // Fichier d'identifiants AWS gardé dans Jenkins, jamais dans Git
+        withCredentials([file(credentialsId: 'aws-credentials', variable: 'AWS_SHARED_CREDENTIALS_FILE')]) {
+          sh '''
+            # Connexion ECR dans un dossier temporaire, effacé à la fin
+            export DOCKER_CONFIG=$(mktemp -d)
+            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+            ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+            REGISTRY="$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
+            aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REGISTRY
+
+            for s in $SERVICES; do
+              echo "=== Push de $s ==="
+              docker tag bank-app/$s:$TAG $REGISTRY/bank-app/$s:$TAG
+              docker push $REGISTRY/bank-app/$s:$TAG
+            done
+          '''
+        }
       }
     }
 

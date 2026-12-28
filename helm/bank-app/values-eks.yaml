@@ -1,0 +1,8 @@
+# Valeurs propres à EKS ; le reste vient de values.yaml
+image:
+  registry: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/bank-app   # remplacer ACCOUNT_ID
+  tag: "3"                                                        # numéro du build Jenkins publié sur ECR
+
+services:
+  api-gateway:
+    serviceType: LoadBalancer

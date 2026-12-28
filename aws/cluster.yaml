@@ -1,0 +1,41 @@
+# Modèle du cluster EKS de bank-app pour un Learner Lab AWS Academy.
+# CLUSTER_ROLE_ARN et NODE_ROLE_ARN sont remplacés au moment de la création (docs/aws.md).
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: bank-app
+  region: us-east-1
+  version: "1.36"
+
+# Le lab interdit de créer des rôles : on utilise ceux qui existent
+iam:
+  serviceRoleARN: CLUSTER_ROLE_ARN
+  withOIDC: false
+
+availabilityZones: [us-east-1a, us-east-1b]
+
+vpc:
+  nat:
+    gateway: Disable      # pas de passerelle NAT, pour réduire les coûts
+
+addons:
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  # Crée les volumes EBS demandés par MS1, MS2, Kafka et Prometheus
+  - name: aws-ebs-csi-driver
+    configurationValues: |-
+      defaultStorageClass:
+        enabled: true
+
+managedNodeGroups:
+  - name: workers
+    instanceType: t3.medium             # 2 vCPU, 4 Go
+    desiredCapacity: 2
+    minSize: 1
+    maxSize: 2
+    volumeSize: 20
+    availabilityZones: [us-east-1a]     # un volume EBS reste dans sa zone
+    iam:
+      instanceRoleARN: NODE_ROLE_ARN    # LabRole : il a les droits sur EBS et ECR
