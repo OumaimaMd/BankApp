@@ -8,12 +8,12 @@ Bank App est une application bancaire simplifiée : gestion de comptes, dépôts
 | Partie | Outil | État |
 |---|---|---|
 | Conteneurisation | Docker, Docker Compose | Fait |
-| Intégration continue | Jenkins, Trivy | Fait (build et scan) |
-| Registre d'images | Amazon ECR | À faire |
-| Déploiement | Kubernetes, Helm | Fait en local |
-| GitOps | ArgoCD | Fait en local |
-| Supervision | Prometheus, Grafana | Fait en local |
-| Cloud | Amazon EKS | À faire |
+| Intégration continue | Jenkins, Trivy | Fait (build, scan, publication) |
+| Registre d'images | Amazon ECR | Fait |
+| Déploiement | Kubernetes, Helm | Fait en local et sur EKS |
+| GitOps | ArgoCD | Fait en local et sur EKS |
+| Supervision | Prometheus, Grafana | Fait en local et sur EKS |
+| Cloud | Amazon EKS | Fait le 28/12/2026, puis cluster supprimé pour limiter les coûts |
 
 ## Sommaire
 
@@ -62,9 +62,9 @@ flowchart LR
 flowchart LR
     dev[git push] --> gh[GitHub]
     gh --> jenkins[Jenkins : build + scan Trivy]
-    jenkins --> img[Images Docker]
+    jenkins --> img[Images : Docker local ou Amazon ECR]
     gh --> argo[ArgoCD]
-    argo -->|applique le chart Helm| k8s[Kubernetes]
+    argo -->|applique le chart Helm| k8s[Kubernetes : Docker Desktop ou Amazon EKS]
     img --> k8s
     k8s -->|/metrics| prom[Prometheus]
     prom --> graf[Grafana]
@@ -80,11 +80,13 @@ bank-app/
 ├── ms3-historique/       code et Dockerfile du service Historique
 ├── proto/                contrats gRPC partagés
 ├── docker-compose.yml    exécution en local
-├── Jenkinsfile           pipeline : build et scan Trivy
+├── Jenkinsfile           pipeline : build, scan Trivy, publication sur ECR
 ├── jenkins/              image et lancement de Jenkins
 ├── helm/bank-app/        chart Helm de l'application
-├── argocd/               application ArgoCD
+├── argocd/               applications ArgoCD (locale et EKS)
+├── aws/                  configuration du cluster EKS
 ├── monitoring/           configuration de Prometheus et Grafana
+├── docs/aws.md           guide complet du déploiement AWS
 └── docs/captures/        captures d'écran
 ```
 
@@ -164,7 +166,7 @@ Ouvrir http://localhost:8081, saisir ce mot de passe, installer les plugins sugg
 |---|---|
 | Build | Construit les 4 images `bank-app/<service>:<numéro du build>` |
 | Scan Trivy | Analyse chaque image ; le pipeline échoue dès qu'une vulnérabilité **critique** est trouvée |
-| Push ECR | À ajouter avec le déploiement AWS |
+| Push ECR | Publie les images sur Amazon ECR, seulement si la case `PUSH_ECR` est cochée |
 
 ![Pipeline Jenkins](docs/captures/jenkins-build.png)
 
@@ -320,13 +322,93 @@ Kubernetes recrée le pod et les comptes sont conservés grâce au volume.
 
 ## 9. Déploiement sur AWS
 
-> **À compléter.** Cette partie n'est pas encore réalisée. Voici ce qui est prévu.
+L'application a été déployée sur Amazon EKS le 28 décembre 2026, dans un Learner Lab AWS Academy. Les commandes complètes sont dans [docs/aws.md](docs/aws.md).
 
-- **ECR** : un dépôt par microservice et une étape Push dans le `Jenkinsfile`. Les identifiants AWS seront stockés dans Jenkins.
-- **EKS** : un petit groupe de nœuds, et le pilote EBS CSI pour les volumes de MS1, MS2 et Kafka.
-- **Application** : le même chart Helm, avec l'adresse du registre ECR et `serviceType: LoadBalancer` pour `api-gateway`.
-- **Supervision** : les mêmes fichiers `monitoring/`.
-- **Coûts** : une alerte AWS Budgets, et la suppression du cluster en dehors des phases de travail.
+| Élément | Choix |
+|---|---|
+| Région | `us-east-1` |
+| Cluster | EKS, Kubernetes 1.36, créé avec `eksctl` et `aws/cluster.yaml` |
+| Nœuds | 2 instances `t3.medium` |
+| Images | 4 dépôts ECR `bank-app/<service>`, remplis par Jenkins |
+| Stockage | Volumes EBS créés par le pilote EBS CSI |
+| Accès | Load Balancer AWS devant `api-gateway`, port 3000 |
+| Déploiement | ArgoCD, avec le même chart Helm et `values-eks.yaml` |
+
+### Architecture AWS
+
+```mermaid
+flowchart LR
+    user[Utilisateur] -->|HTTP :3000| lb[Load Balancer AWS]
+    jenkins[Jenkins en local] -->|push des images| ecr[Amazon ECR]
+    github[GitHub, branche devops] --> argo
+    subgraph aws[AWS us-east-1]
+        ecr
+        ebs[(Volumes EBS)]
+        budget[AWS Budgets : alerte à 20 $]
+        subgraph vpc[VPC]
+            lb
+            subgraph eks[Cluster EKS bank-app, 2 nœuds t3.medium]
+                argo[ArgoCD]
+                gw[api-gateway]
+                ms[ms1-comptes, ms2-transactions, ms3-historique]
+                kafka[Kafka]
+                mon[Prometheus et Grafana]
+            end
+        end
+    end
+    lb --> gw
+    gw -->|gRPC| ms
+    ms <--> kafka
+    argo -->|déploie| gw
+    ecr -->|images| eks
+    ms --- ebs
+    kafka --- ebs
+    mon -->|/metrics| ms
+```
+
+### Étapes
+
+1. Créer les dépôts ECR, puis publier les images avec Jenkins (`PUSH_ECR`).
+2. Mettre le numéro du build dans `helm/bank-app/values-eks.yaml`, puis `git push`.
+3. Créer le cluster EKS avec `eksctl` (35 minutes environ).
+4. Installer ArgoCD et appliquer `argocd/application-eks.yaml`.
+5. Installer Prometheus et Grafana avec les fichiers de `monitoring/`.
+
+### Images sur ECR
+
+![Création des dépôts ECR](docs/captures/ecr-depots.png)
+
+### Cluster et ressources
+
+![Cluster EKS](docs/captures/eks-cluster.png)
+
+![Ressources du cluster](docs/captures/eks-ressources.png)
+
+![Nœuds du cluster](docs/captures/eks-noeuds.png)
+
+![Instances, Load Balancer et volumes](docs/captures/ec2-resume.png)
+
+![Load Balancer](docs/captures/load-balancer.png)
+
+### Application accessible sur Internet
+
+Un compte a été créé avec un solde de 100, puis 60 dépôts de 1 ont été envoyés par le Load Balancer : le solde final est 160.
+
+![ArgoCD, pods, volumes et services sur EKS](docs/captures/eks-application.png)
+
+![Application sur AWS](docs/captures/application-aws.png)
+
+### Supervision sur EKS
+
+![Grafana sur EKS](docs/captures/grafana-eks.png)
+
+### Coûts
+
+- Le cluster coûte environ 0,25 $ par heure (estimation).
+- Une alerte AWS Budgets de 20 $ par mois est en place.
+- Le cluster est supprimé en dehors des phases de travail et de démonstration.
+
+![Budget AWS](docs/captures/budget.png)
 
 ## 10. Suppression des ressources
 
@@ -348,20 +430,53 @@ L'application ArgoCD doit être supprimée en premier, sinon ArgoCD recrée les 
 
 ### Sur AWS
 
-> **À compléter** avec la procédure de suppression du cluster EKS, des Load Balancers, des volumes EBS et des dépôts ECR.
+Le Load Balancer et les volumes EBS sont créés par Kubernetes : il faut les supprimer **avant** le cluster. Vérifier d'abord que `kubectl` pointe sur EKS (le résultat doit contenir `bank-app` et `us-east-1`, et non `docker-desktop`).
+
+```powershell
+kubectl config current-context
+kubectl -n argocd delete application bank-app
+kubectl delete namespace bank-app
+helm uninstall grafana -n monitoring
+helm uninstall prometheus -n monitoring
+kubectl delete namespace monitoring
+kubectl get pv
+```
+
+Quand `kubectl get pv` affiche `No resources found`, supprimer le cluster :
+
+```powershell
+eksctl delete cluster --name bank-app --region us-east-1 --disable-nodegroup-eviction --wait
+```
+
+Vérifier ensuite qu'il ne reste rien de payant. Chaque commande doit afficher `[]` :
+
+```powershell
+aws eks list-clusters --query clusters
+aws elb describe-load-balancers --query "LoadBalancerDescriptions[].LoadBalancerName"
+aws elbv2 describe-load-balancers --query "LoadBalancers[].LoadBalancerName"
+aws ec2 describe-volumes --query "Volumes[].VolumeId"
+aws ec2 describe-instances --filters "Name=instance-state-name,Values=running" --query "Reservations[].Instances[].InstanceId"
+```
+
+Cette procédure a été suivie le 28 décembre 2026 : les cinq résultats étaient vides. Les dépôts ECR sont gardés jusqu'à la fin du projet ; leur suppression est décrite dans [docs/aws.md](docs/aws.md).
+
+![Suppression de l'application](docs/captures/suppression-1.png)
+
+![Suppression du cluster](docs/captures/suppression-2.png)
 
 ## 11. Sécurité
 
 - Les conteneurs des microservices tournent avec un utilisateur non-root.
 - Trivy bloque le pipeline en cas de vulnérabilité critique.
-- Aucun mot de passe ni identifiant n'est stocké dans Git.
+- Aucun mot de passe ni identifiant n'est stocké dans Git. Les identifiants AWS sont gardés dans Jenkins et changent à chaque session du lab.
+- Le Learner Lab interdit de créer des rôles IAM : le projet utilise les rôles fournis, plus larges que nécessaire.
 - Jenkins n'écoute que sur la machine locale (`127.0.0.1`). Il utilise le Docker de la machine, ce qui lui donne des droits étendus : il ne doit pas être exposé sur Internet.
 
 ## 12. Limites connues
 
 - Deux opérations simultanées sur le même compte peuvent s'écraser, car MS2 lit puis réécrit le solde sans verrou.
 - SQLite impose une seule instance de MS1 et de MS2. Pour en avoir plusieurs, il faudrait une base partagée comme PostgreSQL (Amazon RDS).
-- L'API n'a pas d'authentification.
+- L'API n'a pas d'authentification et utilise HTTP, y compris derrière le Load Balancer AWS.
 - Kafka n'a qu'un seul broker.
 
 ## Auteur
